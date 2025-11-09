@@ -1,4 +1,6 @@
 <?php
+session_start();
+
 // Dashboard configuration
 $API_BASE_URL = 'http://localhost:3000/api';
 $UPLOADS_URL = 'http://localhost:3000/uploads';
@@ -13,14 +15,24 @@ function apiRequest($endpoint, $options = []) {
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, [
-        'Content-Type: application/json',
-        'Authorization: Bearer ' . $token
-    ]);
     
-    if ($options['method'] ?? 'GET' === 'POST') {
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($options['data'] ?? []));
+    $headers = ['Authorization: Bearer ' . $token];
+    
+    // Handle file uploads
+    if (isset($options['multipart']) && $options['multipart']) {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $options['data']);
+    } else {
+        $headers[] = 'Content-Type: application/json';
+        if (isset($options['data'])) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($options['data']));
+        }
+    }
+    
+    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+    
+    $method = $options['method'] ?? 'GET';
+    if ($method !== 'GET') {
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
     }
     
     $response = curl_exec($ch);
@@ -32,5 +44,34 @@ function apiRequest($endpoint, $options = []) {
         'data' => json_decode($response, true),
         'status' => $httpCode
     ];
+}
+
+// Authentication helpers
+function isLoggedIn() {
+    return isset($_SESSION['user']) && isset($_SESSION['auth_token']);
+}
+
+function requireAuth() {
+    if (!isLoggedIn()) {
+        header('Location: login.php');
+        exit;
+    }
+}
+
+function getUser() {
+    return $_SESSION['user'] ?? null;
+}
+
+function isAdmin() {
+    $user = getUser();
+    return $user && $user['role'] === 'admin';
+}
+
+function requireAdmin() {
+    requireAuth();
+    if (!isAdmin()) {
+        header('Location: index.php');
+        exit;
+    }
 }
 ?>
