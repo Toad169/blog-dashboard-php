@@ -2,9 +2,9 @@
 require_once 'includes/auth.php';
 
 if (isLoggedIn()) {
-    header('Location: /dashboard.php');
+    redirect('dashboard.php');
 } else {
-    header('Location: /login.php');
+    redirect('login.php');
 }
 exit;
 ?>

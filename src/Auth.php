@@ -47,25 +47,23 @@ class Auth {
     
     public function isLoggedIn() {
         $user = $this->getCurrentUser();
-        return $user && $this->apiClient->isAuthenticated();
-    }
-    
-    public function requireAuth() {
-        if (!$this->isLoggedIn()) {
-            header('Location: /login.php');
-            exit;
+        if (!$user || !$this->apiClient->getToken()) {
+            return false;
         }
-    }
-    
-    public function requireGuest() {
-        if ($this->isLoggedIn()) {
-            header('Location: /dashboard.php');
-            exit;
-        }
+        
+        // Verify token is still valid
+        $response = $this->apiClient->request('/auth/me');
+        return $response['success'];
     }
     
     public function updateProfile($data) {
         $response = $this->apiClient->request('/users/profile', 'PUT', $data);
+        
+        if ($response['success'] && isset($response['data'])) {
+            // Update session with new user data
+            $_SESSION['user'] = array_merge($_SESSION['user'], $response['data']);
+        }
+        
         return $response;
     }
     
@@ -74,7 +72,71 @@ class Auth {
             'currentPassword' => $currentPassword,
             'newPassword' => $newPassword
         ]);
+        
         return $response;
+    }
+    
+    public function refreshUserData() {
+        $response = $this->apiClient->request('/auth/me');
+        if ($response['success'] && isset($response['data']['user'])) {
+            $_SESSION['user'] = $response['data']['user'];
+            return true;
+        }
+        return false;
+    }
+
+    // Add to existing Auth class
+
+    public function getAllUsers($page = 1, $limit = 10) {
+        $response = $this->apiClient->request("/users?page=$page&limit=$limit", 'GET');
+        return $response;
+    }
+
+    public function getUserById($userId) {
+        $response = $this->apiClient->request("/users/$userId", 'GET');
+        return $response;
+    }
+
+    public function updateUser($userId, $data) {
+        $response = $this->apiClient->request("/users/$userId", 'PUT', $data);
+        return $response;
+    }
+
+    public function deleteUser($userId) {
+        $response = $this->apiClient->request("/users/$userId", 'DELETE');
+        return $response;
+    }
+
+    public function verifyUser($userId) {
+        $response = $this->apiClient->request("/users/$userId/verify", 'PUT');
+        return $response;
+    }
+
+    public function changeUserRole($userId, $role) {
+        $response = $this->apiClient->request("/users/$userId/role", 'PUT', ['role' => $role]);
+        return $response;
+    }
+
+    public function isAdmin() {
+        $user = $this->getCurrentUser();
+        return $user && $user['role'] === 'admin';
+    }
+
+    public function isModerator() {
+        $user = $this->getCurrentUser();
+        return $user && in_array($user['role'], ['admin', 'mod']);
+    }
+
+    public function requireAdmin() {
+        if (!$this->isAdmin()) {
+            redirect('dashboard.php');
+        }
+    }
+
+    public function requireModerator() {
+        if (!$this->isModerator()) {
+            redirect('dashboard.php');
+        }
     }
 }
 ?>

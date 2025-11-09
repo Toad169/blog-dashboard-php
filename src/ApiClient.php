@@ -19,6 +19,11 @@ class ApiClient {
         return $this->token;
     }
     
+    public function clearToken() {
+        $this->token = null;
+        unset($_SESSION['user_token']);
+    }
+    
     public function request($endpoint, $method = 'GET', $data = null) {
         $url = $this->baseUrl . $endpoint;
         $ch = curl_init();
@@ -37,6 +42,7 @@ class ApiClient {
             CURLOPT_CUSTOMREQUEST => strtoupper($method),
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_TIMEOUT => 30,
+            CURLOPT_SSL_VERIFYPEER => false, // For development
         ]);
         
         if ($data && in_array(strtoupper($method), ['POST', 'PUT', 'PATCH'])) {
@@ -51,18 +57,31 @@ class ApiClient {
         if ($error) {
             return [
                 'success' => false,
-                'error' => 'CURL Error: ' . $error,
-                'data' => null
+                'error' => 'Connection error: ' . $error,
+                'data' => null,
+                'status' => 0
             ];
         }
         
-        $responseData = json_decode($response, true) ?? $response;
+        $responseData = json_decode($response, true);
+        
+        // Handle non-JSON responses
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            return [
+                'success' => false,
+                'error' => 'Invalid response from server',
+                'data' => $response,
+                'status' => $httpCode
+            ];
+        }
+        
+        $success = $httpCode >= 200 && $httpCode < 300;
         
         return [
-            'success' => $httpCode >= 200 && $httpCode < 300,
+            'success' => $success,
             'status' => $httpCode,
             'data' => $responseData,
-            'error' => $httpCode >= 400 ? ($responseData['error'] ?? 'Unknown error') : null
+            'error' => !$success ? ($responseData['error'] ?? 'Unknown error occurred') : null
         ];
     }
     

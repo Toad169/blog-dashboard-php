@@ -17,13 +17,49 @@ function getCurrentUser() {
     return $auth->getCurrentUser();
 }
 
-function requireAuth() {
+function getAuth() {
     global $auth;
-    $auth->requireAuth();
+    return $auth;
+}
+
+// Simple redirect helper
+function redirect($path) {
+    header('Location: ' . $path);
+    exit;
+}
+
+// Auth guards
+function requireAuth() {
+    if (!isLoggedIn()) {
+        redirect('login.php');
+    }
 }
 
 function requireGuest() {
+    if (isLoggedIn()) {
+        redirect('dashboard.php');
+    }
+}
+
+// Add to existing helper functions
+
+function isAdmin() {
     global $auth;
-    $auth->requireGuest();
+    return $auth->isAdmin();
+}
+
+function isModerator() {
+    global $auth;
+    return $auth->isModerator();
+}
+
+function requireAdmin() {
+    global $auth;
+    $auth->requireAdmin();
+}
+
+function requireModerator() {
+    global $auth;
+    $auth->requireModerator();
 }
 ?>

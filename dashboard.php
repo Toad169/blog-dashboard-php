@@ -1,11 +1,11 @@
 <?php
-require_once '../includes/auth.php';
+require_once 'includes/auth.php';
 requireAuth();
 
 $user = getCurrentUser();
 ?>
 
-<?php include '../includes/header.php'; ?>
+<?php include 'includes/header.php'; ?>
 
 <div class="p-6">
     <div class="mb-8">
@@ -75,4 +75,4 @@ $user = getCurrentUser();
     </div>
 </div>
 
-<?php include '../includes/footer.php'; ?>
+<?php include 'includes/footer.php'; ?>

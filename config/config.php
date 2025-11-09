@@ -2,13 +2,14 @@
 // config/config.php
 session_start();
 
-// API Configuration
+// Simple configuration - we'll handle paths differently
 define('API_BASE_URL', 'http://localhost:3000/api');
-define('JWT_SECRET', '51610d16f777934e971657fb5fc542b3337ead38becdb07e8c5222f1e85ba78a'); // Should match your Express .env
-
-// App Configuration
+define('JWT_SECRET', '51610d16f777934e971657fb5fc542b3337ead38becdb07e8c5222f1e85ba78a');
 define('APP_NAME', 'Blog Dashboard');
-define('APP_VERSION', '1.0.0');
+
+// Error handling
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
 
 // Auto-load classes
 spl_autoload_register(function ($class) {
@@ -27,13 +28,4 @@ spl_autoload_register(function ($class) {
         require $file;
     }
 });
-
-// Error handling
-if ($_SERVER['SERVER_NAME'] === 'localhost' || $_SERVER['SERVER_NAME'] === '127.0.0.1') {
-    error_reporting(E_ALL);
-    ini_set('display_errors', 1);
-} else {
-    error_reporting(0);
-    ini_set('display_errors', 0);
-}
 ?>

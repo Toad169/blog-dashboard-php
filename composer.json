@@ -17,12 +17,16 @@
 
     "autoload": {
         "psr-4": {
-            "Dashboard\\": "src/"
+            "BlogDashboard\\": "src/"
         }
     },
 
     "config": {
         "vendor-dir": "vendor"
+    },
+
+    "scripts": {
+        "dev": "php -S 0.0.0.0:8000"
     }
     
 }
