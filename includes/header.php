@@ -42,6 +42,17 @@
                 <span>Dashboard</span>
             </a>
 
+            <!-- Add to navigation -->
+            <a href="posts.php" class="flex items-center space-x-3 p-3 rounded-lg text-gray-700 hover:bg-blue-50 hover:text-blue-600 mb-2">
+                <i class="fas fa-newspaper w-5"></i>
+                <span>Posts</span>
+            </a>
+
+            <a href="categories.php" class="flex items-center space-x-3 p-3 rounded-lg text-gray-700 hover:bg-blue-50 hover:text-blue-600 mb-2">
+                <i class="fas fa-tags w-5"></i>
+                <span>Categories</span>
+            </a>
+
             <?php if (isAdmin()): ?>
             <a href="users.php" class="flex items-center space-x-3 p-3 rounded-lg text-gray-700 hover:bg-blue-50 hover:text-blue-600 mb-2">
                 <i class="fas fa-users w-5"></i>

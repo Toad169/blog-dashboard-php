@@ -138,5 +138,66 @@ class Auth {
             redirect('dashboard.php');
         }
     }
+
+    // Add to existing Auth class
+
+    // Post Management
+    public function getAllPosts($page = 1, $limit = 10, $filters = []) {
+        $query = http_build_query(array_merge(['page' => $page, 'limit' => $limit], $filters));
+        $response = $this->apiClient->request("/posts?$query", 'GET');
+        return $response;
+    }
+
+    public function getPost($slug) {
+        $response = $this->apiClient->request("/posts/$slug", 'GET');
+        return $response;
+    }
+
+    public function createPost($data) {
+        // Handle file upload if needed
+        $response = $this->apiClient->request('/posts', 'POST', $data);
+        return $response;
+    }
+
+    public function updatePost($slug, $data) {
+        $response = $this->apiClient->request("/posts/$slug", 'PUT', $data);
+        return $response;
+    }
+
+    public function deletePost($slug) {
+        $response = $this->apiClient->request("/posts/$slug", 'DELETE');
+        return $response;
+    }
+
+    // Category Management
+    public function getAllCategories() {
+        $response = $this->apiClient->request('/categories', 'GET');
+        return $response;
+    }
+
+    public function getCategory($id) {
+        $response = $this->apiClient->request("/categories/$id", 'GET');
+        return $response;
+    }
+
+    public function createCategory($title) {
+        $response = $this->apiClient->request('/categories', 'POST', ['title' => $title]);
+        return $response;
+    }
+
+    public function updateCategory($id, $title) {
+        $response = $this->apiClient->request("/categories/$id", 'PUT', ['title' => $title]);
+        return $response;
+    }
+
+    public function deleteCategory($id) {
+        $response = $this->apiClient->request("/categories/$id", 'DELETE');
+        return $response;
+    }
+
+    public function getCategoryPosts($categoryId, $page = 1, $limit = 10) {
+        $response = $this->apiClient->request("/categories/$categoryId/posts?page=$page&limit=$limit", 'GET');
+        return $response;
+    }
 }
 ?>
