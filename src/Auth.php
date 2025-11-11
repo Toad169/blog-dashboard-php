@@ -225,12 +225,17 @@ class Auth {
     // Add to Auth class
 
     // Voting methods
+    // In the vote method, make sure we're using the full endpoint path
     public function vote($targetId, $targetType, $type) {
         $response = $this->apiClient->request('/votes', 'POST', [
             'targetId' => $targetId,
             'targetType' => $targetType,
             'type' => $type
         ]);
+        
+        // Log for debugging
+        error_log("Vote API Response: " . json_encode($response));
+        
         return $response;
     }
 

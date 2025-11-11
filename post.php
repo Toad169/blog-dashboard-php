@@ -516,10 +516,12 @@ if (isLoggedIn()) {
             }
         });
     </script>
-    
+
     <script>
         // Voting system
         async function vote(targetId, targetType, voteType) {
+            console.log('Voting:', { targetId, targetType, voteType });
+            
             // Check if user is logged in
             const isLoggedIn = <?php echo isLoggedIn() ? 'true' : 'false'; ?>;
             
@@ -530,11 +532,10 @@ if (isLoggedIn()) {
             }
 
             try {
-                const response = await fetch('/api/votes', {
+                const response = await fetch('vote-proxy.php', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer <?php echo $auth->getToken(); ?>'
                     },
                     body: JSON.stringify({
                         targetId: targetId,
@@ -544,41 +545,51 @@ if (isLoggedIn()) {
                 });
 
                 const result = await response.json();
-
+                
                 if (response.ok) {
-                    // Update UI based on response
                     updateVoteUI(targetId, targetType, result);
+                    // Also update the score display
+                    await updateScoreDisplay(targetId, targetType);
                 } else {
+                    console.error('Vote failed:', result);
                     alert(result.error || 'Failed to vote');
                 }
             } catch (error) {
                 console.error('Error voting:', error);
-                alert('Error voting. Please try again.');
+                alert('Network error. Please try again.');
             }
         }
+
 
         function updateVoteUI(targetId, targetType, result) {
             const voteCountElement = document.querySelector(`.vote-count[data-target-id="${targetId}"][data-target-type="${targetType}"]`);
             const upvoteBtn = document.querySelector(`.upvote-btn[data-target-id="${targetId}"][data-target-type="${targetType}"]`);
             const downvoteBtn = document.querySelector(`.downvote-btn[data-target-id="${targetId}"][data-target-type="${targetType}"]`);
 
-            if (result.action === 'removed') {
-                // Vote removed
-                voteCountElement.textContent = parseInt(voteCountElement.textContent) + (result.previousType === 'up' ? -1 : 1);
-                resetButtonStyles(upvoteBtn, downvoteBtn);
-            } else if (result.action === 'updated') {
-                // Vote changed
-                voteCountElement.textContent = parseInt(voteCountElement.textContent) + (result.previousType === 'up' ? -2 : 2);
-                updateButtonStyles(upvoteBtn, downvoteBtn, result.vote.type);
-            } else if (result.action === 'created') {
-                // New vote
-                voteCountElement.textContent = parseInt(voteCountElement.textContent) + (result.vote.type === 'up' ? 1 : -1);
-                updateButtonStyles(upvoteBtn, downvoteBtn, result.vote.type);
+            if (!voteCountElement || !upvoteBtn || !downvoteBtn) {
+                console.error('Could not find vote UI elements for:', targetId, targetType);
+                return;
             }
 
-            // Update the score display
-            updateScoreDisplay(targetId, targetType);
+            // Reset both buttons first
+            resetButtonStyles(upvoteBtn, downvoteBtn);
+            
+            // Update based on the action
+            if (result.action === 'removed') {
+                // Vote was removed
+                console.log('Vote removed');
+            } else if (result.action === 'updated' || result.action === 'created') {
+                // Vote was created or updated
+                const voteType = result.vote?.type;
+                if (voteType === 'up') {
+                    upvoteBtn.classList.add('bg-green-100', 'text-green-600');
+                } else if (voteType === 'down') {
+                    downvoteBtn.classList.add('bg-red-100', 'text-red-600');
+                }
+            }
         }
+
+        
 
         function updateButtonStyles(upvoteBtn, downvoteBtn, activeType) {
             // Reset both buttons
@@ -595,21 +606,22 @@ if (isLoggedIn()) {
         }
 
         function resetButtonStyles(upvoteBtn, downvoteBtn) {
-            // Reset upvote button
-            upvoteBtn.classList.remove('bg-green-100', 'text-green-600');
-            upvoteBtn.classList.add('text-gray-400', 'hover:text-green-600');
-            
-            // Reset downvote button
-            downvoteBtn.classList.remove('bg-red-100', 'text-red-600');
-            downvoteBtn.classList.add('text-gray-400', 'hover:text-red-600');
+            if (upvoteBtn) {
+                upvoteBtn.classList.remove('bg-green-100', 'text-green-600');
+                upvoteBtn.classList.add('text-gray-400', 'hover:text-green-600');
+            }
+            if (downvoteBtn) {
+                downvoteBtn.classList.remove('bg-red-100', 'text-red-600');
+                downvoteBtn.classList.add('text-gray-400', 'hover:text-red-600');
+            }
         }
 
         async function updateScoreDisplay(targetId, targetType) {
             try {
-                const response = await fetch(`/api/votes/counts/${targetId}/${targetType}`);
-                const result = await response.json();
+                const response = await fetch(`vote-counts-proxy.php?targetId=${targetId}&targetType=${targetType}`);
                 
                 if (response.ok) {
+                    const result = await response.json();
                     const voteCountElement = document.querySelector(`.vote-count[data-target-id="${targetId}"][data-target-type="${targetType}"]`);
                     if (voteCountElement) {
                         voteCountElement.textContent = result.score || 0;
