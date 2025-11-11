@@ -199,5 +199,28 @@ class Auth {
         $response = $this->apiClient->request("/categories/$categoryId/posts?page=$page&limit=$limit", 'GET');
         return $response;
     }
+
+    // Add to Auth class
+    public function getPostPublic($slug) {
+        // This doesn't require authentication token
+        $tempClient = new ApiClient(API_BASE_URL);
+        $response = $tempClient->request("/posts/$slug", 'GET');
+        return $response;
+    }
+
+    // Add to Auth class
+    public function getToken() {
+        return $this->apiClient->getToken();
+    }
+
+    // Add to Auth class
+    public function createComment($postId, $content) {
+        $response = $this->apiClient->request('/comments', 'POST', [
+            'postId' => $postId,
+            'content' => $content
+        ]);
+        return $response;
+    }
+
 }
 ?>

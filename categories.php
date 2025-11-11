@@ -145,7 +145,7 @@ $categories = $categoriesResponse['success'] ? ($categoriesResponse['data']['cat
                         <div class="flex justify-between items-center">
                             <div class="flex-1">
                                 <h3 class="text-lg font-medium text-gray-900">
-                                    <?php echo htmlspecialchars($category['title']); ?>
+                                    <?php echo htmlspecialchars($category['title'] ?? 'Untitled Category'); ?>
                                 </h3>
                                 <div class="mt-1 flex items-center space-x-4 text-sm text-gray-500">
                                     <span class="flex items-center">
@@ -154,19 +154,19 @@ $categories = $categoriesResponse['success'] ? ($categoriesResponse['data']['cat
                                     </span>
                                     <span class="flex items-center">
                                         <i class="fas fa-calendar mr-1"></i>
-                                        Created <?php echo date('M j, Y', strtotime($category['createdAt'])); ?>
+                                        Created <?php echo !empty($category['createdAt']) ? date('M j, Y', strtotime($category['createdAt'])) : 'Unknown'; ?>
                                     </span>
                                 </div>
                             </div>
                             <div class="flex space-x-2">
                                 <!-- Edit Button -->
-                                <button onclick="openEditModal('<?php echo $category['id']; ?>', '<?php echo htmlspecialchars($category['title']); ?>')"
+                                <button onclick="openEditModal('<?php echo $category['id'] ?? ''; ?>', '<?php echo htmlspecialchars($category['title'] ?? 'Untitled Category'); ?>')"
                                         class="text-blue-600 hover:text-blue-900 px-3 py-1 rounded border border-blue-200 hover:bg-blue-50">
                                     <i class="fas fa-edit mr-1"></i>Edit
                                 </button>
                                 
                                 <!-- Delete Button -->
-                                <button onclick="confirmDelete('<?php echo $category['id']; ?>', '<?php echo htmlspecialchars($category['title']); ?>')"
+                                <button onclick="confirmDelete('<?php echo $category['id'] ?? ''; ?>', '<?php echo htmlspecialchars($category['title'] ?? 'Untitled Category'); ?>')"
                                         class="text-red-600 hover:text-red-900 px-3 py-1 rounded border border-red-200 hover:bg-red-50">
                                     <i class="fas fa-trash mr-1"></i>Delete
                                 </button>
@@ -248,6 +248,10 @@ $categories = $categoriesResponse['success'] ? ($categoriesResponse['data']['cat
 
 <script>
 function openEditModal(id, title) {
+    if (!id) {
+        alert('Cannot edit category: Missing category ID');
+        return;
+    }
     document.getElementById('editCategoryId').value = id;
     document.getElementById('editTitle').value = title;
     document.getElementById('editModal').classList.remove('hidden');
@@ -258,6 +262,10 @@ function closeEditModal() {
 }
 
 function confirmDelete(id, title) {
+    if (!id) {
+        alert('Cannot delete category: Missing category ID');
+        return;
+    }
     document.getElementById('deleteModalText').textContent = 
         `Are you sure you want to delete category "${title}"? Posts in this category will lose their association.`;
     document.getElementById('deleteCategoryId').value = id;

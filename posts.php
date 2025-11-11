@@ -156,26 +156,28 @@ $categories = $categoriesResponse['success'] ? ($categoriesResponse['data']['cat
                     <tr class="hover:bg-gray-50">
                         <td class="px-6 py-4">
                             <div class="flex items-center">
-                                <?php if ($post['imageUrl']): ?>
+                                <?php if (!empty($post['imageUrl'])): ?>
                                 <div class="flex-shrink-0 h-12 w-12">
                                     <img class="h-12 w-12 rounded-lg object-cover" 
                                          src="<?php echo htmlspecialchars($post['imageUrl']); ?>" 
-                                         alt="<?php echo htmlspecialchars($post['title']); ?>">
+                                         alt="<?php echo htmlspecialchars($post['title'] ?? 'Post image'); ?>">
                                 </div>
                                 <?php endif; ?>
-                                <div class="<?php echo $post['imageUrl'] ? 'ml-4' : ''; ?>">
+                                <div class="<?php echo !empty($post['imageUrl']) ? 'ml-4' : ''; ?>">
                                     <div class="text-sm font-medium text-gray-900">
-                                        <?php echo htmlspecialchars($post['title']); ?>
+                                        <?php echo htmlspecialchars($post['title'] ?? 'Untitled Post'); ?>
                                     </div>
                                     <div class="text-sm text-gray-500">
-                                        /<?php echo htmlspecialchars($post['slug']); ?>
+                                        /<?php echo htmlspecialchars($post['slug'] ?? 'no-slug'); ?>
                                     </div>
                                     <?php if (!empty($post['tags'])): ?>
                                     <div class="mt-1 flex flex-wrap gap-1">
                                         <?php foreach (array_slice($post['tags'], 0, 3) as $postTag): ?>
+                                        <?php if (!empty($postTag['tag']['name'])): ?>
                                         <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
                                             <?php echo htmlspecialchars($postTag['tag']['name']); ?>
                                         </span>
+                                        <?php endif; ?>
                                         <?php endforeach; ?>
                                         <?php if (count($post['tags']) > 3): ?>
                                         <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">
@@ -188,16 +190,18 @@ $categories = $categoriesResponse['success'] ? ($categoriesResponse['data']['cat
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900"><?php echo htmlspecialchars($post['user']['username']); ?></div>
-                            <div class="text-sm text-gray-500"><?php echo htmlspecialchars($post['user']['email']); ?></div>
+                            <div class="text-sm text-gray-900"><?php echo htmlspecialchars($post['user']['username'] ?? 'Unknown User'); ?></div>
+                            <div class="text-sm text-gray-500"><?php echo htmlspecialchars($post['user']['email'] ?? 'No email'); ?></div>
                         </td>
                         <td class="px-6 py-4">
                             <?php if (!empty($post['categories'])): ?>
                             <div class="flex flex-wrap gap-1">
                                 <?php foreach ($post['categories'] as $postCategory): ?>
+                                <?php if (!empty($postCategory['category']['title'])): ?>
                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">
                                     <?php echo htmlspecialchars($postCategory['category']['title']); ?>
                                 </span>
+                                <?php endif; ?>
                                 <?php endforeach; ?>
                             </div>
                             <?php else: ?>
@@ -217,20 +221,20 @@ $categories = $categoriesResponse['success'] ? ($categoriesResponse['data']['cat
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            <?php echo date('M j, Y', strtotime($post['createdAt'])); ?>
+                            <?php echo !empty($post['createdAt']) ? date('M j, Y', strtotime($post['createdAt'])) : 'Unknown'; ?>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="flex space-x-2">
-                                <a href="post-edit.php?slug=<?php echo urlencode($post['slug']); ?>" 
+                                <a href="post-edit.php?slug=<?php echo urlencode($post['slug'] ?? ''); ?>" 
                                    class="text-blue-600 hover:text-blue-900">
                                     <i class="fas fa-edit"></i> Edit
                                 </a>
-                                <a href="../post.php?slug=<?php echo urlencode($post['slug']); ?>" 
+                                <a href="post.php?slug=<?php echo urlencode($post['slug'] ?? ''); ?>" 
                                    target="_blank"
                                    class="text-green-600 hover:text-green-900">
                                     <i class="fas fa-eye"></i> View
                                 </a>
-                                <button onclick="confirmDelete('<?php echo $post['slug']; ?>', '<?php echo htmlspecialchars($post['title']); ?>')"
+                                <button onclick="confirmDelete('<?php echo $post['slug'] ?? ''; ?>', '<?php echo htmlspecialchars($post['title'] ?? 'Untitled Post'); ?>')"
                                         class="text-red-600 hover:text-red-900">
                                     <i class="fas fa-trash"></i> Delete
                                 </button>
@@ -307,6 +311,10 @@ $categories = $categoriesResponse['success'] ? ($categoriesResponse['data']['cat
 
 <script>
 function confirmDelete(slug, title) {
+    if (!slug) {
+        alert('Cannot delete post: Missing post identifier');
+        return;
+    }
     document.getElementById('deleteModalText').textContent = 
         `Are you sure you want to delete post "${title}"? This action cannot be undone.`;
     document.getElementById('deleteSlug').value = slug;
