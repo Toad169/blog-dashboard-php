@@ -222,5 +222,32 @@ class Auth {
         return $response;
     }
 
+    // Add to Auth class
+
+    // Voting methods
+    public function vote($targetId, $targetType, $type) {
+        $response = $this->apiClient->request('/votes', 'POST', [
+            'targetId' => $targetId,
+            'targetType' => $targetType,
+            'type' => $type
+        ]);
+        return $response;
+    }
+
+    public function getVoteCounts($targetId, $targetType) {
+        $response = $this->apiClient->request("/votes/counts/$targetId/$targetType", 'GET');
+        return $response;
+    }
+
+    public function getUserVote($targetId, $targetType) {
+        $response = $this->apiClient->request("/votes/$targetId/$targetType", 'GET');
+        return $response;
+    }
+
+    public function getUserVotes() {
+        $response = $this->apiClient->request('/votes/user', 'GET');
+        return $response;
+    }
+
 }
 ?>

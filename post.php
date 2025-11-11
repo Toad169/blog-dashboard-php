@@ -30,6 +30,34 @@ if (isset($_SESSION['comment_success'])) {
     $error = $_SESSION['comment_error'];
     unset($_SESSION['comment_error']);
 }
+
+// Get vote data for the post and comments
+$postVoteCounts = [];
+$userVote = [];
+
+if (isLoggedIn()) {
+    // Get post vote counts
+    $postVoteResponse = $auth->getVoteCounts($post['id'], 'post');
+    if ($postVoteResponse['success']) {
+        $postVoteCounts = $postVoteResponse['data'];
+    }
+
+    // Get user's vote on the post
+    $userPostVoteResponse = $auth->getUserVote($post['id'], 'post');
+    if ($userPostVoteResponse['success'] && $userPostVoteResponse['data']['vote']) {
+        $userVote['post'] = $userPostVoteResponse['data']['vote'];
+    }
+
+    // Get user's votes on comments
+    if (!empty($post['comments'])) {
+        foreach ($post['comments'] as $comment) {
+            $userCommentVoteResponse = $auth->getUserVote($comment['id'], 'comment');
+            if ($userCommentVoteResponse['success'] && $userCommentVoteResponse['data']['vote']) {
+                $userVote['comment_' . $comment['id']] = $userCommentVoteResponse['data']['vote'];
+            }
+        }
+    }
+}
 ?>
 
 <!DOCTYPE html>
@@ -57,6 +85,34 @@ if (isset($_SESSION['comment_success'])) {
         .post-content table { @apply w-full border-collapse border border-gray-300 my-4; }
         .post-content th, .post-content td { @apply border border-gray-300 px-4 py-2; }
         .post-content th { @apply bg-gray-100 font-semibold; }
+    </style>
+
+    <style>
+        .vote-btn {
+            transition: all 0.2s ease-in-out;
+        }
+
+        .vote-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .vote-btn:active {
+            transform: scale(0.95);
+        }
+
+        .upvote-btn.active {
+            @apply bg-green-100 text-green-600;
+        }
+
+        .downvote-btn.active {
+            @apply bg-red-100 text-red-600;
+        }
+
+        .vote-count {
+            min-width: 2rem;
+            text-align: center;
+            font-weight: 600;
+        }
     </style>
 </head>
 <body class="bg-gray-50">
@@ -105,58 +161,92 @@ if (isset($_SESSION['comment_success'])) {
 
             <div class="p-6 sm:p-8">
                 <!-- Post Header -->
+                <!-- Post Header -->
                 <header class="mb-8">
-                    <h1 class="text-3xl sm:text-4xl font-bold text-gray-900 mb-4">
-                        <?php echo htmlspecialchars($post['title']); ?>
-                    </h1>
-                    
-                    <div class="flex flex-wrap items-center gap-4 text-sm text-gray-600">
-                        <!-- Author -->
-                        <div class="flex items-center">
-                            <i class="fas fa-user mr-2"></i>
-                            <span><?php echo htmlspecialchars($post['user']['username'] ?? 'Unknown Author'); ?></span>
+                    <div class="flex flex-col lg:flex-row lg:items-start lg:space-x-6">
+                        <!-- Voting Section -->
+                        <div class="flex lg:flex-col items-center justify-center lg:justify-start space-x-4 lg:space-x-0 lg:space-y-2 mb-4 lg:mb-0 lg:w-16">
+                            <!-- Upvote Button -->
+                            <button onclick="vote('<?php echo htmlspecialchars($post['id']); ?>', 'post', 'up')" 
+                                    class="vote-btn upvote-btn p-2 rounded-full hover:bg-green-100 transition-colors <?php echo isset($userVote['post']) && $userVote['post']['type'] === 'up' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:text-green-600'; ?>"
+                                    data-target-id="<?php echo htmlspecialchars($post['id']); ?>"
+                                    data-target-type="post"
+                                    data-vote-type="up">
+                                <i class="fas fa-arrow-up text-xl"></i>
+                            </button>
+                            
+                            <!-- Vote Count -->
+                            <span class="text-lg font-semibold text-gray-900 vote-count" 
+                                data-target-id="<?php echo htmlspecialchars($post['id']); ?>"
+                                data-target-type="post">
+                                <?php echo ($postVoteCounts['upvotes'] ?? 0) - ($postVoteCounts['downvotes'] ?? 0); ?>
+                            </span>
+                            
+                            <!-- Downvote Button -->
+                            <button onclick="vote('<?php echo htmlspecialchars($post['id']); ?>', 'post', 'down')" 
+                                    class="vote-btn downvote-btn p-2 rounded-full hover:bg-red-100 transition-colors <?php echo isset($userVote['post']) && $userVote['post']['type'] === 'down' ? 'bg-red-100 text-red-600' : 'text-gray-400 hover:text-red-600'; ?>"
+                                    data-target-id="<?php echo htmlspecialchars($post['id']); ?>"
+                                    data-target-type="post"
+                                    data-vote-type="down">
+                                <i class="fas fa-arrow-down text-xl"></i>
+                            </button>
                         </div>
-                        
-                        <!-- Date -->
-                        <div class="flex items-center">
-                            <i class="fas fa-calendar mr-2"></i>
-                            <span><?php echo date('F j, Y', strtotime($post['createdAt'])); ?></span>
-                        </div>
-                        
-                        <!-- Reading Time (estimate) -->
-                        <?php
-                        $wordCount = str_word_count(strip_tags($post['content'] ?? ''));
-                        $readingTime = max(1, ceil($wordCount / 200));
-                        ?>
-                        <div class="flex items-center">
-                            <i class="fas fa-clock mr-2"></i>
-                            <span><?php echo $readingTime; ?> min read</span>
-                        </div>
-                        
-                        <!-- Comments Count -->
-                        <div class="flex items-center">
-                            <i class="fas fa-comment mr-2"></i>
-                            <span><?php echo $post['_count']['comments'] ?? 0; ?> comments</span>
-                        </div>
-                    </div>
 
-                    <!-- Categories & Tags -->
-                    <div class="mt-4 flex flex-wrap gap-2">
-                        <?php if (!empty($post['categories'])): ?>
-                        <?php foreach ($post['categories'] as $postCategory): ?>
-                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                            <?php echo htmlspecialchars($postCategory['category']['title']); ?>
-                        </span>
-                        <?php endforeach; ?>
-                        <?php endif; ?>
-                        
-                        <?php if (!empty($post['tags'])): ?>
-                        <?php foreach ($post['tags'] as $postTag): ?>
-                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                            #<?php echo htmlspecialchars($postTag['tag']['name']); ?>
-                        </span>
-                        <?php endforeach; ?>
-                        <?php endif; ?>
+                        <!-- Post Content Header -->
+                        <div class="flex-1">
+                            <h1 class="text-3xl sm:text-4xl font-bold text-gray-900 mb-4">
+                                <?php echo htmlspecialchars($post['title']); ?>
+                            </h1>
+                            
+                            <div class="flex flex-wrap items-center gap-4 text-sm text-gray-600">
+                                <!-- Author -->
+                                <div class="flex items-center">
+                                    <i class="fas fa-user mr-2"></i>
+                                    <span><?php echo htmlspecialchars($post['user']['username'] ?? 'Unknown Author'); ?></span>
+                                </div>
+                                
+                                <!-- Date -->
+                                <div class="flex items-center">
+                                    <i class="fas fa-calendar mr-2"></i>
+                                    <span><?php echo date('F j, Y', strtotime($post['createdAt'])); ?></span>
+                                </div>
+                                
+                                <!-- Reading Time -->
+                                <?php
+                                $wordCount = str_word_count(strip_tags($post['content'] ?? ''));
+                                $readingTime = max(1, ceil($wordCount / 200));
+                                ?>
+                                <div class="flex items-center">
+                                    <i class="fas fa-clock mr-2"></i>
+                                    <span><?php echo $readingTime; ?> min read</span>
+                                </div>
+                                
+                                <!-- Comments Count -->
+                                <div class="flex items-center">
+                                    <i class="fas fa-comment mr-2"></i>
+                                    <span><?php echo $post['_count']['comments'] ?? 0; ?> comments</span>
+                                </div>
+                            </div>
+
+                            <!-- Categories & Tags -->
+                            <div class="mt-4 flex flex-wrap gap-2">
+                                <?php if (!empty($post['categories'])): ?>
+                                <?php foreach ($post['categories'] as $postCategory): ?>
+                                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                    <?php echo htmlspecialchars($postCategory['category']['title']); ?>
+                                </span>
+                                <?php endforeach; ?>
+                                <?php endif; ?>
+                                
+                                <?php if (!empty($post['tags'])): ?>
+                                <?php foreach ($post['tags'] as $postTag): ?>
+                                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                    #<?php echo htmlspecialchars($postTag['tag']['name']); ?>
+                                </span>
+                                <?php endforeach; ?>
+                                <?php endif; ?>
+                            </div>
+                        </div>
                     </div>
                 </header>
 
@@ -193,6 +283,7 @@ if (isset($_SESSION['comment_success'])) {
         </article>
 
         <!-- Comments Section -->
+        <!-- Comments Section -->
         <section class="mt-12 bg-white rounded-lg shadow-lg p-6">
             <h2 class="text-2xl font-bold text-gray-900 mb-6">
                 Comments (<?php echo $post['_count']['comments'] ?? 0; ?>)
@@ -202,29 +293,56 @@ if (isset($_SESSION['comment_success'])) {
             <div class="space-y-6">
                 <?php foreach ($post['comments'] as $comment): ?>
                 <div class="border-b border-gray-200 pb-6 last:border-b-0">
-                    <div class="flex justify-between items-start mb-2">
-                        <div class="flex items-center">
-                            <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center mr-3">
-                                <span class="text-white text-sm font-medium">
-                                    <?php echo strtoupper(substr($comment['user']['username'] ?? 'U', 0, 1)); ?>
+                    <div class="flex">
+                        <!-- Comment Voting -->
+                        <div class="flex flex-col items-center mr-4 space-y-1">
+                            <button onclick="vote('<?php echo htmlspecialchars($comment['id']); ?>', 'comment', 'up')" 
+                                    class="vote-btn upvote-btn p-1 rounded hover:bg-green-100 transition-colors <?php echo isset($userVote['comment_' . $comment['id']]) && $userVote['comment_' . $comment['id']]['type'] === 'up' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:text-green-600'; ?>"
+                                    data-target-id="<?php echo htmlspecialchars($comment['id']); ?>"
+                                    data-target-type="comment"
+                                    data-vote-type="up">
+                                <i class="fas fa-arrow-up text-sm"></i>
+                            </button>
+                            
+                            <span class="text-sm font-medium text-gray-900 vote-count" 
+                                data-target-id="<?php echo htmlspecialchars($comment['id']); ?>"
+                                data-target-type="comment">
+                                <?php 
+                                $commentUpvotes = $comment['_count']['votes'] ?? 0;
+                                // Note: You might need to adjust this based on your API response
+                                echo $commentUpvotes; 
+                                ?>
+                            </span>
+                            
+                            <button onclick="vote('<?php echo htmlspecialchars($comment['id']); ?>', 'comment', 'down')" 
+                                    class="vote-btn downvote-btn p-1 rounded hover:bg-red-100 transition-colors <?php echo isset($userVote['comment_' . $comment['id']]) && $userVote['comment_' . $comment['id']]['type'] === 'down' ? 'bg-red-100 text-red-600' : 'text-gray-400 hover:text-red-600'; ?>"
+                                    data-target-id="<?php echo htmlspecialchars($comment['id']); ?>"
+                                    data-target-type="comment"
+                                    data-vote-type="down">
+                                <i class="fas fa-arrow-down text-sm"></i>
+                            </button>
+                        </div>
+
+                        <!-- Comment Content -->
+                        <div class="flex-1">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="flex items-center">
+                                    <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center mr-3">
+                                        <span class="text-white text-sm font-medium">
+                                            <?php echo strtoupper(substr($comment['user']['username'] ?? 'U', 0, 1)); ?>
+                                        </span>
+                                    </div>
+                                    <span class="font-medium text-gray-900">
+                                        <?php echo htmlspecialchars($comment['user']['username'] ?? 'Anonymous'); ?>
+                                    </span>
+                                </div>
+                                <span class="text-sm text-gray-500">
+                                    <?php echo date('M j, Y g:i A', strtotime($comment['createdAt'])); ?>
                                 </span>
                             </div>
-                            <span class="font-medium text-gray-900">
-                                <?php echo htmlspecialchars($comment['user']['username'] ?? 'Anonymous'); ?>
-                            </span>
+                            <p class="text-gray-700"><?php echo htmlspecialchars($comment['content']); ?></p>
                         </div>
-                        <span class="text-sm text-gray-500">
-                            <?php echo date('M j, Y g:i A', strtotime($comment['createdAt'])); ?>
-                        </span>
                     </div>
-                    <p class="text-gray-700 ml-11"><?php echo htmlspecialchars($comment['content']); ?></p>
-                    
-                    <?php if (isset($comment['_count']['votes'])): ?>
-                    <div class="ml-11 mt-2 flex items-center text-sm text-gray-500">
-                        <i class="fas fa-heart text-red-400 mr-1"></i>
-                        <span><?php echo $comment['_count']['votes']; ?> likes</span>
-                    </div>
-                    <?php endif; ?>
                 </div>
                 <?php endforeach; ?>
             </div>
@@ -235,8 +353,7 @@ if (isset($_SESSION['comment_success'])) {
             </div>
             <?php endif; ?>
 
-            <!-- Add Comment Form (for logged-in users) -->
-            <!-- Replace the comment form section with this: -->
+            <!-- Add Comment Form -->
             <?php if (isLoggedIn()): ?>
             <div class="mt-8">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4">Add a Comment</h3>
@@ -263,7 +380,7 @@ if (isset($_SESSION['comment_success'])) {
                 <p class="text-gray-600">
                     <a href="login.php?return=<?php echo urlencode($_SERVER['REQUEST_URI']); ?>" 
                     class="text-blue-600 hover:text-blue-800 font-medium">Sign in</a> 
-                    to leave a comment
+                    to leave a comment and vote
                 </p>
             </div>
             <?php endif; ?>
@@ -399,5 +516,134 @@ if (isset($_SESSION['comment_success'])) {
             }
         });
     </script>
+    
+    <script>
+        // Voting system
+        async function vote(targetId, targetType, voteType) {
+            // Check if user is logged in
+            const isLoggedIn = <?php echo isLoggedIn() ? 'true' : 'false'; ?>;
+            
+            if (!isLoggedIn) {
+                alert('Please log in to vote');
+                window.location.href = 'login.php?return=' + encodeURIComponent(window.location.href);
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/votes', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer <?php echo $auth->getToken(); ?>'
+                    },
+                    body: JSON.stringify({
+                        targetId: targetId,
+                        targetType: targetType,
+                        type: voteType
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    // Update UI based on response
+                    updateVoteUI(targetId, targetType, result);
+                } else {
+                    alert(result.error || 'Failed to vote');
+                }
+            } catch (error) {
+                console.error('Error voting:', error);
+                alert('Error voting. Please try again.');
+            }
+        }
+
+        function updateVoteUI(targetId, targetType, result) {
+            const voteCountElement = document.querySelector(`.vote-count[data-target-id="${targetId}"][data-target-type="${targetType}"]`);
+            const upvoteBtn = document.querySelector(`.upvote-btn[data-target-id="${targetId}"][data-target-type="${targetType}"]`);
+            const downvoteBtn = document.querySelector(`.downvote-btn[data-target-id="${targetId}"][data-target-type="${targetType}"]`);
+
+            if (result.action === 'removed') {
+                // Vote removed
+                voteCountElement.textContent = parseInt(voteCountElement.textContent) + (result.previousType === 'up' ? -1 : 1);
+                resetButtonStyles(upvoteBtn, downvoteBtn);
+            } else if (result.action === 'updated') {
+                // Vote changed
+                voteCountElement.textContent = parseInt(voteCountElement.textContent) + (result.previousType === 'up' ? -2 : 2);
+                updateButtonStyles(upvoteBtn, downvoteBtn, result.vote.type);
+            } else if (result.action === 'created') {
+                // New vote
+                voteCountElement.textContent = parseInt(voteCountElement.textContent) + (result.vote.type === 'up' ? 1 : -1);
+                updateButtonStyles(upvoteBtn, downvoteBtn, result.vote.type);
+            }
+
+            // Update the score display
+            updateScoreDisplay(targetId, targetType);
+        }
+
+        function updateButtonStyles(upvoteBtn, downvoteBtn, activeType) {
+            // Reset both buttons
+            resetButtonStyles(upvoteBtn, downvoteBtn);
+            
+            // Set active button
+            if (activeType === 'up') {
+                upvoteBtn.classList.add('bg-green-100', 'text-green-600');
+                upvoteBtn.classList.remove('text-gray-400', 'hover:text-green-600');
+            } else if (activeType === 'down') {
+                downvoteBtn.classList.add('bg-red-100', 'text-red-600');
+                downvoteBtn.classList.remove('text-gray-400', 'hover:text-red-600');
+            }
+        }
+
+        function resetButtonStyles(upvoteBtn, downvoteBtn) {
+            // Reset upvote button
+            upvoteBtn.classList.remove('bg-green-100', 'text-green-600');
+            upvoteBtn.classList.add('text-gray-400', 'hover:text-green-600');
+            
+            // Reset downvote button
+            downvoteBtn.classList.remove('bg-red-100', 'text-red-600');
+            downvoteBtn.classList.add('text-gray-400', 'hover:text-red-600');
+        }
+
+        async function updateScoreDisplay(targetId, targetType) {
+            try {
+                const response = await fetch(`/api/votes/counts/${targetId}/${targetType}`);
+                const result = await response.json();
+                
+                if (response.ok) {
+                    const voteCountElement = document.querySelector(`.vote-count[data-target-id="${targetId}"][data-target-type="${targetType}"]`);
+                    if (voteCountElement) {
+                        voteCountElement.textContent = result.score || 0;
+                    }
+                }
+            } catch (error) {
+                console.error('Error updating score:', error);
+            }
+        }
+
+        // Add hover effects and tooltips
+        document.addEventListener('DOMContentLoaded', function() {
+            // Add tooltips to vote buttons
+            const voteButtons = document.querySelectorAll('.vote-btn');
+            voteButtons.forEach(btn => {
+                btn.addEventListener('mouseenter', function() {
+                    const type = this.classList.contains('upvote-btn') ? 'Upvote' : 'Downvote';
+                    this.setAttribute('title', type);
+                });
+            });
+
+            // Prevent double clicks
+            let lastClickTime = 0;
+            document.addEventListener('click', function(e) {
+                if (e.target.closest('.vote-btn')) {
+                    const currentTime = new Date().getTime();
+                    if (currentTime - lastClickTime < 1000) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                    lastClickTime = currentTime;
+                }
+            });
+        });
+        </script>
 </body>
 </html>
