@@ -254,5 +254,77 @@ class Auth {
         return $response;
     }
 
+    // Add to your existing Auth class in Auth.php
+
+    public function createUser($userData) {
+        $response = $this->apiClient->request('/auth/register', 'POST', $userData);
+        return $response;
+    }
+
+    public function updateUserProfile($userId, $userData) {
+        // Note: This would require a new endpoint in your Express API
+        // For now, we'll handle basic updates
+        $response = $this->apiClient->request("/users/$userId", 'PUT', $userData);
+        return $response;
+    }
+
+    public function getUserStats() {
+        // Get overall user statistics
+        $response = $this->apiClient->request('/users/stats', 'GET');
+        return $response;
+    }
+
+    // Add to your existing Auth class in Auth.php
+
+    public function getDashboardStats() {
+        // Get posts count
+        $postsResponse = $this->apiClient->request('/posts?limit=1', 'GET');
+        $totalPosts = $postsResponse['success'] ? ($postsResponse['data']['pagination']['total'] ?? 0) : 0;
+        
+        // Get users count
+        $usersResponse = $this->apiClient->request('/users?limit=1', 'GET');
+        $totalUsers = $usersResponse['success'] ? ($usersResponse['data']['pagination']['total'] ?? 0) : 0;
+        
+        // Get comments count (you might need to implement this endpoint)
+        $commentsResponse = $this->apiClient->request('/comments/stats', 'GET');
+        $totalComments = $commentsResponse['success'] ? ($commentsResponse['data']['total'] ?? 0) : 0;
+        
+        // Get recent activity
+        $recentPostsResponse = $this->apiClient->request('/posts?limit=5&sortBy=createdAt&sortOrder=desc', 'GET');
+        $recentPosts = $recentPostsResponse['success'] ? ($recentPostsResponse['data']['posts'] ?? []) : [];
+        
+        // Get user's own posts count
+        $userPostsResponse = $this->apiClient->request('/posts?limit=1', 'GET');
+        $userPostsCount = $userPostsResponse['success'] ? ($userPostsResponse['data']['pagination']['total'] ?? 0) : 0;
+        
+        return [
+            'success' => true,
+            'data' => [
+                'totalPosts' => $totalPosts,
+                'totalUsers' => $totalUsers,
+                'totalComments' => $totalComments,
+                'userPostsCount' => $userPostsCount,
+                'recentPosts' => $recentPosts
+            ]
+        ];
+    }
+
+    public function getRecentActivity() {
+        // Get recent posts, comments, and user registrations
+        $recentPostsResponse = $this->apiClient->request('/posts?limit=10&sortBy=createdAt&sortOrder=desc', 'GET');
+        $recentPosts = $recentPostsResponse['success'] ? ($recentPostsResponse['data']['posts'] ?? []) : [];
+        
+        $recentUsersResponse = $this->apiClient->request('/users?limit=5&sortBy=createdAt&sortOrder=desc', 'GET');
+        $recentUsers = $recentUsersResponse['success'] ? ($recentUsersResponse['data']['users'] ?? []) : [];
+        
+        return [
+            'success' => true,
+            'data' => [
+                'recentPosts' => $recentPosts,
+                'recentUsers' => $recentUsers
+            ]
+        ];
+    }
+
 }
 ?>

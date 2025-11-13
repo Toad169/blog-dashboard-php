@@ -2,6 +2,11 @@
 require_once 'includes/auth.php';
 requireGuest();
 
+// // Debug: Check if cURL functions are available in this context
+// echo "cURL available: " . (function_exists('curl_init') ? 'Yes' : 'No') . "<br>";
+// echo "cURL in namespace: " . (function_exists('BlogDashboard\curl_init') ? 'Yes' : 'No') . "<br>";
+// // exit;
+
 $error = '';
 $email = '';
 
